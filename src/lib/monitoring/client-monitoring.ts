@@ -18,6 +18,8 @@ function loadSdk(): Promise<SentryModule | null> {
   sdk ??= import("@sentry/nextjs").then((Sentry) => {
     Sentry.init({
       ...baseSentryOptions(DSN, ENVIRONMENT),
+      // Errors only: drop release-health session pings, which are sent on every page view.
+      integrations: (defaults) => defaults.filter((integration) => integration.name !== "BrowserSession"),
       // Noise from browser extensions is not ours and would only burn the free quota.
       denyUrls: [/^chrome-extension:\/\//, /^moz-extension:\/\//, /^safari-(web-)?extension:\/\//],
     });
