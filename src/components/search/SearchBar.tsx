@@ -7,9 +7,11 @@ interface SearchBarProps {
   readonly onChange: (value: string) => void;
   /** Fires on explicit submission only (Enter or the button) — never on every keystroke. */
   readonly onSubmit?: () => void;
+  /** True while a submitted search is genuinely in flight; repeat submissions are ignored meanwhile. */
+  readonly busy?: boolean;
 }
 
-export function SearchBar({ value, onChange, onSubmit }: SearchBarProps) {
+export function SearchBar({ value, onChange, onSubmit, busy = false }: SearchBarProps) {
   return (
     <form
       role="search"
@@ -17,7 +19,7 @@ export function SearchBar({ value, onChange, onSubmit }: SearchBarProps) {
       className="mx-auto mt-8 flex w-full max-w-3xl flex-col gap-3 sm:flex-row"
       onSubmit={(event) => {
         event.preventDefault();
-        onSubmit?.();
+        if (!busy) onSubmit?.();
       }}
     >
       <label htmlFor="asset-search-input" className="sr-only">
@@ -41,10 +43,24 @@ export function SearchBar({ value, onChange, onSubmit }: SearchBarProps) {
       <button
         type="submit"
         title="AI-powered asset search"
-        className="glow-accent focus-ring inline-flex items-center justify-center gap-2 rounded-lg bg-accent-blue px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-blue-500 sm:text-base"
+        aria-disabled={busy}
+        aria-busy={busy}
+        className="glow-accent focus-ring inline-flex min-w-[9.5rem] items-center justify-center gap-2 rounded-lg bg-accent-blue px-6 py-3.5 text-sm font-semibold text-white transition-colors hover:bg-blue-500 aria-busy:cursor-progress aria-busy:bg-blue-600 sm:text-base"
       >
-        <Sparkles size={18} aria-hidden="true" />
-        AI Search
+        {busy ? (
+          <>
+            <span
+              aria-hidden="true"
+              className="search-spinner h-[18px] w-[18px] rounded-full border-2 border-white/35 border-t-white"
+            />
+            Searching…
+          </>
+        ) : (
+          <>
+            <Sparkles size={18} aria-hidden="true" />
+            AI Search
+          </>
+        )}
       </button>
     </form>
   );

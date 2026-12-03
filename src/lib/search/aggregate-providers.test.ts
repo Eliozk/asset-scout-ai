@@ -153,6 +153,32 @@ describe("searchProvidersProgressively", () => {
     expect(snapshots[1].snapshot.results.map((r) => r.id).sort()).toEqual(["f1", "s1"]);
   });
 
+  it("reports real per-provider progress as each one settles, independent of the grace window", async () => {
+    vi.useFakeTimers();
+    const progress: string[][] = [];
+    searchProvidersProgressively(
+      [makeProvider("fast", { assets: [makeAsset("f1")], delayMs: 100 }), makeProvider("bad", { error: "down", delayMs: 300 })],
+      DEFAULT_QUERY,
+      () => {},
+      { graceMs: 3_000, onProgress: (outcomes) => progress.push(outcomes.map((o) => o.status)) },
+    );
+
+    expect(progress).toEqual([]);
+    await vi.advanceTimersByTimeAsync(150);
+    expect(progress.at(-1)).toEqual(["fulfilled", "pending"]);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(progress.at(-1)).toEqual(["fulfilled", "rejected"]);
+  });
+
+  it("reports no progress after cancel", async () => {
+    vi.useFakeTimers();
+    const onProgress = vi.fn();
+    const cancel = searchProvidersProgressively([makeProvider("fast", { delayMs: 100 })], DEFAULT_QUERY, () => {}, { onProgress });
+    cancel();
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(onProgress).not.toHaveBeenCalled();
+  });
+
   it("emits nothing after cancel", async () => {
     vi.useFakeTimers();
     const { snapshots, onSnapshot } = collect();

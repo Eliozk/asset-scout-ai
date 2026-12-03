@@ -13,6 +13,7 @@ import { nasaSearchProvider } from "@/lib/providers/nasa/provider";
 import { openverseSearchProvider } from "@/lib/providers/openverse/provider";
 import { fetchCombinedResultsProgressively } from "@/lib/search/combined-search";
 import type { ProviderOutcome } from "@/lib/search/aggregate-providers";
+import { reportSearchOutage } from "@/lib/monitoring/report-search-outage";
 
 const DEFAULT_PROVIDERS: readonly AssetSearchProvider[] = [
   polyHavenSearchProvider,
@@ -25,8 +26,22 @@ const DEFAULT_PROVIDERS: readonly AssetSearchProvider[] = [
   openverseSearchProvider,
 ];
 
+/** Real, per-provider status of the CURRENT search — presentation data only (see SearchSourceLights). */
+export interface SourceProgress {
+  readonly id: string;
+  readonly label: string;
+  readonly status: ProviderOutcome["status"];
+}
+
+interface ProgressState {
+  readonly query: AssetSearchQuery;
+  readonly outcomes: readonly ProviderOutcome[];
+}
+
 interface SettledResult {
   readonly query: AssetSearchQuery;
+  /** True once every provider has settled or timed out (the last snapshot). */
+  readonly final: boolean;
   readonly status: "success" | "error";
   readonly results: readonly AssetSearchResult[];
   readonly error: string | null;
@@ -56,21 +71,41 @@ interface SettledResult {
 export function useAssetSearch(providers: readonly AssetSearchProvider[] = DEFAULT_PROVIDERS) {
   const [query, setQuery] = useState<AssetSearchQuery>(DEFAULT_QUERY);
   const [settled, setSettled] = useState<SettledResult | null>(null);
+  const [progress, setProgress] = useState<ProgressState | null>(null);
 
   useEffect(() => {
-    return fetchCombinedResultsProgressively(providers, query, ({ results, providerOutcomes }, isFinal) => {
-      const allFailed =
-        isFinal && providerOutcomes.length > 0 && providerOutcomes.every((o) => o.status === "rejected");
-      if (allFailed) {
-        const message = providerOutcomes[0]?.error ?? "Search failed unexpectedly.";
-        setSettled({ query, status: "error", results: [], error: message, providerOutcomes });
-      } else {
-        setSettled({ query, status: "success", results, error: null, providerOutcomes });
-      }
-    });
+    return fetchCombinedResultsProgressively(
+      providers,
+      query,
+      ({ results, providerOutcomes }, isFinal) => {
+        const allFailed =
+          isFinal && providerOutcomes.length > 0 && providerOutcomes.every((o) => o.status === "rejected");
+        if (allFailed) {
+          const message = providerOutcomes[0]?.error ?? "Search failed unexpectedly.";
+          reportSearchOutage(providerOutcomes.map((o) => o.providerId));
+          setSettled({ query, final: true, status: "error", results: [], error: message, providerOutcomes });
+        } else {
+          setSettled({ query, final: isFinal, status: "success", results, error: null, providerOutcomes });
+        }
+      },
+      { onProgress: (outcomes) => setProgress({ query, outcomes }) },
+    );
   }, [providers, query]);
 
   const isCurrent = settled !== null && settled.query === query;
+  const isSearching = !(isCurrent && settled.final);
+  const currentOutcomes = progress !== null && progress.query === query ? progress.outcomes : null;
+
+  const sources = useMemo<readonly SourceProgress[]>(
+    () =>
+      providers.map((provider, index) => ({
+        id: provider.id,
+        label: provider.label,
+        // Until a provider reports in for THIS query it is genuinely still pending.
+        status: currentOutcomes?.[index]?.status ?? "pending",
+      })),
+    [providers, currentOutcomes],
+  );
 
   return useMemo(
     () => ({
@@ -80,7 +115,9 @@ export function useAssetSearch(providers: readonly AssetSearchProvider[] = DEFAU
       results: isCurrent ? settled.results : [],
       error: isCurrent ? settled.error : null,
       providerOutcomes: isCurrent ? settled.providerOutcomes : [],
+      isSearching,
+      sources,
     }),
-    [query, isCurrent, settled],
+    [query, isCurrent, settled, isSearching, sources],
   );
 }

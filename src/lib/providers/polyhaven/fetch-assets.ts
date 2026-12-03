@@ -185,6 +185,3 @@ const productionLoader = createPolyHavenCatalogLoader(staticCatalog, staticManif
  * never to Poly Haven directly.
  */
 export const fetchPolyHavenCatalog = productionLoader.fetchCatalog;
-
-/** Test-only escape hatch — resets the in-memory cache so each test starts clean. Never called by app runtime code. */
-export const resetPolyHavenCatalogCacheForTests = productionLoader.resetCacheForTests;

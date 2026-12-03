@@ -53,3 +53,42 @@ body {
   outline: 2px solid var(--color-accent-cyan);
   outline-offset: 2px;
 }
+
+/* Search Source Lights: CSS-only. Fades in after a short delay so instant (cached) searches don't flash. */
+.source-lights {
+  animation: source-lights-in 200ms ease-out 150ms both;
+}
+
+.source-light-pending {
+  animation: source-light-blink 1s ease-in-out infinite;
+}
+
+.search-spinner {
+  animation: search-spin 0.7s linear infinite;
+}
+
+@keyframes source-lights-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes source-light-blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+@keyframes search-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .source-lights,
+  .source-light-pending,
+  .search-spinner {
+    animation: none;
+  }
+}

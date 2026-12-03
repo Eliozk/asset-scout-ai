@@ -75,6 +75,12 @@ export async function searchAllProviders(
 export interface ProgressiveSearchOptions {
   readonly timeoutMs?: number;
   readonly graceMs?: number;
+  /**
+   * Optional, presentation-only: fires with every provider's current status
+   * (no results) each time ONE provider settles — independent of the snapshot grace window, so a UI can show
+   * real per-source progress. Never fires after cancellation.
+   */
+  readonly onProgress?: (providerOutcomes: readonly ProviderOutcome[]) => void;
 }
 
 /**
@@ -91,7 +97,7 @@ export function searchProvidersProgressively(
   providers: readonly AssetSearchProvider[],
   query: AssetSearchQuery,
   onSnapshot: (snapshot: AggregatedSearchResult, isFinal: boolean) => void,
-  { timeoutMs = DEFAULT_PROVIDER_TIMEOUT_MS, graceMs = DEFAULT_STRAGGLER_GRACE_MS }: ProgressiveSearchOptions = {},
+  { timeoutMs = DEFAULT_PROVIDER_TIMEOUT_MS, graceMs = DEFAULT_STRAGGLER_GRACE_MS, onProgress }: ProgressiveSearchOptions = {},
 ): () => void {
   const settled: (PromiseSettledResult<readonly AssetSearchResult[]> | undefined)[] = providers.map(() => undefined);
   let remaining = providers.length;
@@ -99,23 +105,28 @@ export function searchProvidersProgressively(
   let graceTimer: ReturnType<typeof setTimeout> | undefined;
   let partialShown = false;
 
+  const toOutcome = (provider: AssetSearchProvider, index: number): ProviderOutcome => {
+    const outcome = settled[index];
+    if (!outcome) return { providerId: provider.id, status: "pending" };
+    if (outcome.status === "fulfilled") return { providerId: provider.id, status: "fulfilled" };
+    return {
+      providerId: provider.id,
+      status: "rejected",
+      error: outcome.reason instanceof Error ? outcome.reason.message : "Unknown error",
+    };
+  };
+
+  const reportProgress = () => {
+    if (!cancelled) onProgress?.(providers.map(toOutcome));
+  };
+
   const emit = (isFinal: boolean) => {
     if (cancelled) return;
     const results: AssetSearchResult[] = [];
-    const providerOutcomes = providers.map((provider, index): ProviderOutcome => {
-      const outcome = settled[index];
-      if (!outcome) return { providerId: provider.id, status: "pending" };
-      if (outcome.status === "fulfilled") {
-        results.push(...outcome.value);
-        return { providerId: provider.id, status: "fulfilled" };
-      }
-      return {
-        providerId: provider.id,
-        status: "rejected",
-        error: outcome.reason instanceof Error ? outcome.reason.message : "Unknown error",
-      };
+    settled.forEach((outcome) => {
+      if (outcome?.status === "fulfilled") results.push(...outcome.value);
     });
-    onSnapshot({ results, providerOutcomes }, isFinal);
+    onSnapshot({ results, providerOutcomes: providers.map(toOutcome) }, isFinal);
   };
 
   if (providers.length === 0) {
@@ -131,6 +142,7 @@ export function searchProvidersProgressively(
       .then((outcome) => {
         settled[index] = outcome;
         remaining -= 1;
+        reportProgress();
 
         if (remaining === 0) {
           clearTimeout(graceTimer);

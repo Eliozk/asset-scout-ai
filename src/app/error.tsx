@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { AlertTriangle } from "lucide-react";
+import { captureClientError } from "@/lib/monitoring/client-monitoring";
 
 interface ErrorPageProps {
   readonly error: Error & { digest?: string };
@@ -10,10 +11,11 @@ interface ErrorPageProps {
 
 export default function GlobalError({ error, reset }: ErrorPageProps) {
   useEffect(() => {
-    // Logged client-side only, to the browser console — never sent anywhere,
-    // and Next.js already strips the message down to a generic one plus a
-    // `digest` id in production builds, so no internal detail leaks here.
+    // Console + Sentry (privacy-scrubbed, see lib/monitoring/sentry-options.ts;
+    // a no-op when no DSN is configured). Next.js already reduces production
+    // messages to a generic one plus a `digest` id.
     console.error(error);
+    captureClientError(error);
   }, [error]);
 
   return (

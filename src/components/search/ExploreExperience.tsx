@@ -14,6 +14,7 @@ import { LoadingState } from "@/components/states/LoadingState";
 import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
 import { SearchBar } from "./SearchBar";
+import { SearchSourceLights } from "./SearchSourceLights";
 import { ProjectChips } from "./ProjectChips";
 import { CategoryToggle } from "./CategoryToggle";
 import { SemanticStatusNote } from "./SemanticStatusNote";
@@ -34,7 +35,7 @@ import { containsUnsupportedScript } from "@/lib/search/query-language";
 const RESULT_RENDER_LIMIT = 60;
 
 export function ExploreExperience() {
-  const { query, setQuery, status, results, error, providerOutcomes } = useAssetSearch();
+  const { query, setQuery, status, results, error, providerOutcomes, isSearching, sources } = useAssetSearch();
   const { favoriteIds, toggleFavorite } = useFavorites();
   const {
     status: semanticStatus,
@@ -48,6 +49,14 @@ export function ExploreExperience() {
   // apply-search-intent.ts's doc comment for the full "original text is
   // display-only, normalizedQuery is search-only" rule.
   const [displayText, setDisplayText] = useState("");
+  // Set on an explicit submit; stays true until AI interpretation AND the
+  // provider search it triggers have both really finished (no timers).
+  const [awaitingSubmit, setAwaitingSubmit] = useState(false);
+  const submitBusy = geminiStatus === "understanding" || (awaitingSubmit && isSearching);
+  if (awaitingSubmit && !submitBusy) {
+    // Render-time state adjustment (React's documented pattern), not an effect.
+    setAwaitingSubmit(false);
+  }
   const unsupportedLanguage = containsUnsupportedScript(query.text);
   // Mirrors useSemanticRanking's own internal `canRank` condition: whenever AI
   // ranking is active, `semanticallyRanked` is the FULL catalog re-sorted by
@@ -82,6 +91,8 @@ export function ExploreExperience() {
   }
 
   async function handleExplicitSubmit() {
+    if (submitBusy) return;
+    setAwaitingSubmit(true);
     const intent = await submitToGemini(displayText);
     if (intent) {
       setQuery((current) => applySearchIntent(current, intent));
@@ -94,8 +105,14 @@ export function ExploreExperience() {
 
   return (
     <div>
-      <SearchBar value={displayText} onChange={handleDisplayTextChange} onSubmit={handleExplicitSubmit} />
+      <SearchBar
+        value={displayText}
+        onChange={handleDisplayTextChange}
+        onSubmit={handleExplicitSubmit}
+        busy={submitBusy}
+      />
       <GeminiStatusNote status={geminiStatus} />
+      {isSearching && <SearchSourceLights sources={sources} />}
       <ProjectChips
         contextTags={query.contextTags}
         category={query.category}
