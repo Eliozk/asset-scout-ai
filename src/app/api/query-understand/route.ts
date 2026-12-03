@@ -3,6 +3,7 @@ import type { SearchIntent } from "@/domain/search-intent";
 import type { GeminiUnavailableReason } from "@/lib/gemini/fetch-intent";
 import { prepareRawQueryForGemini } from "@/lib/gemini/validate-intent";
 import { isQueryUnderstandingConfigured, understandQuery } from "@/lib/query-understanding/understand-query";
+import { clientKeyFromHeaders, createPerClientLimiter } from "@/lib/rate-limit/per-client-limiter";
 
 /**
  * Server-only Route Handler for AI query understanding (Groq first, Gemini as
@@ -67,6 +68,10 @@ function isLocallyRateLimited(): boolean {
   return windowRequestCount > RATE_LIMIT_MAX_REQUESTS;
 }
 
+// Per-client share of the window above, so one client can't use it all up
+// (same per-instance caveat). Cache hits still consume a slot: cheap and simple.
+const perClientLimiter = createPerClientLimiter({ limit: 6, windowMs: RATE_LIMIT_WINDOW_MS, maxClients: 500 });
+
 function cacheKey(cleanedQuery: string): string {
   return cleanedQuery.toLowerCase();
 }
@@ -109,7 +114,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json<QueryUnderstandResponseBody>({ intent: null, reason: "missing-key" });
   }
 
-  if (isLocallyRateLimited()) {
+  if (perClientLimiter.isLimited(clientKeyFromHeaders(request.headers)) || isLocallyRateLimited()) {
     return NextResponse.json<QueryUnderstandResponseBody>({ intent: null, reason: "rate-limited-local" });
   }
 

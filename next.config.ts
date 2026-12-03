@@ -22,6 +22,13 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // One Vercel variable (SENTRY_DSN, Preview-only for now) feeds both runtimes:
+  // the server reads it directly, the browser gets it inlined here. A DSN is a
+  // public, ingest-only key by design. Unset → monitoring stays fully off.
+  env: {
+    NEXT_PUBLIC_SENTRY_DSN: process.env.SENTRY_DSN ?? "",
+    NEXT_PUBLIC_SENTRY_ENVIRONMENT: process.env.VERCEL_ENV ?? "development",
+  },
   images: {
     // Only sources we actually normalize thumbnails from — narrow on purpose, see AGENTS.md.
     remotePatterns: [
@@ -75,10 +82,13 @@ const nextConfig: NextConfig = {
 };
 
 // Error monitoring only: tracing/replay/debug code is tree-shaken out, no
-// source-map upload (no auth token needed), no Sentry build telemetry.
+// source-map upload (no auth token needed), no Sentry build telemetry, and
+// no managed `/sentry-tunnel` route (the browser reports to Sentry directly,
+// so that public proxy endpoint would only be unused attack surface).
 export default withSentryConfig(nextConfig, {
   silent: true,
   telemetry: false,
+  tunnelRoute: false,
   sourcemaps: { disable: true },
   bundleSizeOptimizations: {
     excludeDebugStatements: true,

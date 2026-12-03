@@ -9,7 +9,8 @@ import { baseSentryOptions } from "./sentry-options";
 type SentryModule = typeof import("@sentry/nextjs");
 
 const DSN = process.env.NEXT_PUBLIC_SENTRY_DSN;
-const ENVIRONMENT = process.env.NEXT_PUBLIC_VERCEL_ENV;
+// Both inlined at build time from SENTRY_DSN / VERCEL_ENV (see next.config.ts).
+const ENVIRONMENT = process.env.NEXT_PUBLIC_SENTRY_ENVIRONMENT;
 let sdk: Promise<SentryModule | null> | null = null;
 
 function loadSdk(): Promise<SentryModule | null> {
