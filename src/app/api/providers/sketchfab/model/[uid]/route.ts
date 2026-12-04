@@ -9,6 +9,10 @@ import { fetchSketchfabModelById, SketchfabUpstreamError } from "@/lib/providers
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ uid: string }> }) {
   const { uid } = await params;
+  // Sketchfab model uids are 32 hex chars; reject anything else before spending an upstream call.
+  if (!/^[a-f0-9]{32}$/i.test(uid)) {
+    return NextResponse.json({ error: "Model not found." }, { status: 404 });
+  }
 
   try {
     const asset = await fetchSketchfabModelById(uid);

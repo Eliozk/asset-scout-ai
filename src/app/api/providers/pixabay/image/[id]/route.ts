@@ -11,6 +11,10 @@ import { fetchPixabayImageById, PixabayUpstreamError } from "@/lib/providers/pix
  */
 export async function GET(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  // Pixabay ids are numeric; reject anything else before spending an upstream call (and API quota).
+  if (!/^\d{1,12}$/.test(id)) {
+    return NextResponse.json({ error: "Image not found." }, { status: 404 });
+  }
 
   try {
     const asset = await fetchPixabayImageById(id);

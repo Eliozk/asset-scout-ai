@@ -36,6 +36,7 @@ interface CacheEntry {
 // shared across instances/regions/cold starts — it just avoids redundant
 // Gemini calls for identical repeated queries within one warm instance's
 // lifetime. Never claim (here or in the UI) that this is a global cache.
+const MAX_BODY_BYTES = 4_096;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const MAX_CACHE_ENTRIES = 50;
 const cache = new Map<string, CacheEntry>();
@@ -95,9 +96,18 @@ function writeCache(key: string, intent: SearchIntent): void {
 }
 
 export async function POST(request: NextRequest) {
+  // A real body is {"query": "..."} with the query capped far below this; refuse oversized payloads early.
+  const declaredLength = Number(request.headers.get("content-length") ?? 0);
+  if (declaredLength > MAX_BODY_BYTES) {
+    return NextResponse.json<QueryUnderstandResponseBody>({ intent: null, reason: "internal-error" }, { status: 413 });
+  }
   let body: unknown;
   try {
-    body = await request.json();
+    const text = await request.text();
+    if (text.length > MAX_BODY_BYTES) {
+      return NextResponse.json<QueryUnderstandResponseBody>({ intent: null, reason: "internal-error" }, { status: 413 });
+    }
+    body = JSON.parse(text);
   } catch {
     return NextResponse.json<QueryUnderstandResponseBody>({ intent: null, reason: "internal-error" }, { status: 400 });
   }
