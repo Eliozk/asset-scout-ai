@@ -30,9 +30,9 @@ export function AssetPreview({ asset }: AssetPreviewProps) {
       className={`relative flex aspect-[4/3] w-full items-center justify-center overflow-hidden rounded-t-xl bg-gradient-to-br ${gradient} p-5`}
     >
       {showImage ? (
-        // No `fill`: an intrinsic width/height lets the image lay out at its own
-        // natural size (via h-auto/w-auto), only ever shrinking to fit the padded
-        // box (max-h-full/max-w-full) — never upscaling a low-res thumbnail to
+        // Explicit box (fills the padded 4:3 wrapper) so the lazy image never has auto
+        // dimensions; object-scale-down still shows it at its natural size, only ever
+        // shrinking to fit — never upscaling a low-res thumbnail to
         // fill the card. object-contain guarantees no distortion either way.
         // `unoptimized`: every source already serves a sized thumbnail, and
         // routing each one through Vercel's optimizer would burn the Hobby

@@ -43,25 +43,25 @@ describe("AssetPreview", () => {
     expect(container.querySelector("svg")).not.toBeNull();
   });
 
-  it("renders a real thumbnail image with object-contain (never object-cover, so the full object stays visible)", () => {
+  it("renders a real thumbnail image with object-scale-down (never object-cover, so the full object stays visible)", () => {
     const { container } = render(
       <AssetPreview asset={makeAsset({ thumbnailUrl: "https://cdn.polyhaven.com/thumb.png" })} />,
     );
     const img = container.querySelector("img");
     expect(img).not.toBeNull();
-    expect(img?.className).toContain("object-contain");
+    expect(img?.className).toContain("object-scale-down");
     expect(img?.className).not.toContain("object-cover");
   });
 
-  it("sizes the image intrinsically (h-auto/w-auto capped by max-h-full/max-w-full) instead of stretching to fill the card", () => {
+  it("gives the image an explicit box (no auto-sized lazy image) while object-scale-down never upscales the thumbnail", () => {
     const { container } = render(
       <AssetPreview asset={makeAsset({ thumbnailUrl: "https://cdn.polyhaven.com/thumb.png" })} />,
     );
     const img = container.querySelector("img");
-    expect(img?.className).toContain("h-auto");
-    expect(img?.className).toContain("w-auto");
-    expect(img?.className).toContain("max-h-full");
-    expect(img?.className).toContain("max-w-full");
+    expect(img?.className).toContain("h-full");
+    expect(img?.className).toContain("w-full");
+    expect(img?.className).toContain("object-scale-down");
+    expect(img?.className).not.toContain("h-auto");
   });
 
   it("falls back to the icon placeholder when the image fails to load", () => {
