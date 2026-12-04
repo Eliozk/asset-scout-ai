@@ -21,11 +21,13 @@ describe("sentry privacy scrubbing", () => {
     expect(JSON.stringify(scrubbed)).not.toContain("secret");
     expect(JSON.stringify(scrubbed)).not.toContain("1.2.3.4");
     expect(scrubbed.request).toEqual({ url: "https://x.app/", method: "POST" });
+    expect(scrubbed.user).toEqual({ ip_address: null }); // explicit opt-out of server-side IP/geo inference
   });
 
   it("stays disabled without a DSN and in development", () => {
     expect(baseSentryOptions(undefined, "preview").enabled).toBe(false);
     expect(baseSentryOptions("https://k@o.ingest.sentry.io/1", "development").enabled).toBe(false);
     expect(baseSentryOptions("https://k@o.ingest.sentry.io/1", "preview").enabled).toBe(true);
+    expect(baseSentryOptions("https://k@o.ingest.sentry.io/1", "preview").dataCollection.userInfo).toBe(false);
   });
 });

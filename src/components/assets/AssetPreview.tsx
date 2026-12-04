@@ -44,7 +44,7 @@ export function AssetPreview({ asset }: AssetPreviewProps) {
           width={640}
           height={480}
           unoptimized
-          className="h-auto max-h-full w-auto max-w-full object-contain"
+          className="h-full w-full object-scale-down"
           onError={() => setImageFailed(true)}
         />
       ) : (

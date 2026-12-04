@@ -21,7 +21,7 @@ export function FavoritesFab() {
     <Link
       href="/favorites"
       aria-label={`View favorites (${favoriteIds.length} saved)`}
-      className="focus-ring glow-accent fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-accent-blue text-white shadow-lg transition-transform hover:scale-105 hover:bg-blue-500"
+      className="focus-ring glow-accent fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-accent-blue text-white shadow-lg transition-transform motion-safe:hover:scale-105 hover:bg-blue-500"
     >
       <Heart size={22} aria-hidden="true" />
       {favoriteIds.length > 0 && (
