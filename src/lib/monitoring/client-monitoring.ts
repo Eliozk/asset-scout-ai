@@ -28,10 +28,35 @@ function loadSdk(): Promise<SentryModule | null> {
   return sdk;
 }
 
+/** Most unhandled errors forwarded before the SDK is ready (protects the free quota). */
+const EARLY_ERROR_LIMIT = 3;
+
+/**
+ * Until the SDK installs its own global handlers, forward a few unhandled
+ * errors/rejections so crashes during the first seconds are not silently lost.
+ * Returns a function that removes the listeners (called once the SDK is ready,
+ * so nothing is reported twice).
+ */
+function forwardEarlyErrors(): () => void {
+  let forwarded = 0;
+  const forward = (error: unknown) => {
+    if (forwarded++ < EARLY_ERROR_LIMIT) captureClientError(error);
+  };
+  const onError = (event: ErrorEvent) => forward(event.error ?? event.message);
+  const onRejection = (event: PromiseRejectionEvent) => forward(event.reason);
+  window.addEventListener("error", onError);
+  window.addEventListener("unhandledrejection", onRejection);
+  return () => {
+    window.removeEventListener("error", onError);
+    window.removeEventListener("unhandledrejection", onRejection);
+  };
+}
+
 /** Starts monitoring once the browser is idle (falls back to a short timeout). */
 export function startClientMonitoring(): void {
-  if (typeof window === "undefined") return;
-  const start = () => void loadSdk();
+  if (typeof window === "undefined" || !baseSentryOptions(DSN, ENVIRONMENT).enabled) return;
+  const stopForwarding = forwardEarlyErrors();
+  const start = () => void loadSdk().then(stopForwarding);
   if ("requestIdleCallback" in window) window.requestIdleCallback(start, { timeout: 4_000 });
   else setTimeout(start, 2_000);
 }
