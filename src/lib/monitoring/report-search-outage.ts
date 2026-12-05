@@ -4,7 +4,7 @@ let reported = false;
 
 /**
  * Reports a real search outage (EVERY source failed) once per page session,
- * so live-as-you-type retries can't burn the free Sentry quota. Sends only
+ * so repeated searches can't burn the free Sentry quota. Sends only
  * the failing source ids — never the search text.
  */
 export function reportSearchOutage(failedProviderIds: readonly string[]): void {

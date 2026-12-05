@@ -20,15 +20,19 @@ interface ApiResponseBody {
   readonly reason?: string;
 }
 
+/** Upper bound on the wait for the route (its own provider budgets total ~9s), so a hung request can't stall a search. */
+export const REQUEST_TIMEOUT_MS = 12_000;
+
 /** Client-side submission cooldown — a lightweight, honest "don't hammer the button" guard, not a security control. */
 const SUBMIT_COOLDOWN_MS = 1_500;
 
 /**
- * Drives Gemini query understanding for exactly one explicitly-submitted
- * search at a time. Deliberately NOT tied to every keystroke — the existing
- * live-as-you-type local/provider search (useAssetSearch) is untouched and
- * keeps working exactly as before; this hook only ever fires on `submit()`,
- * satisfying "maximum one Gemini request per explicitly submitted search."
+ * Drives AI query understanding for exactly one explicitly-submitted search
+ * at a time — it only ever fires on `submit()`, never on a keystroke.
+ *
+ * `submit()` resolves to the intent, to `null` when AI isn't available (search
+ * with the original text), or to "skipped" when no search should run at all
+ * (cooldown, or the request was superseded / reset).
  *
  * A new submit() call aborts any still-in-flight previous request (so a
  * user submitting twice quickly never races two stale responses against
@@ -40,7 +44,7 @@ export function useQueryUnderstanding() {
   const abortControllerRef = useRef<AbortController | null>(null);
   const lastSubmitAtRef = useRef(0);
 
-  const submit = useCallback(async (rawText: string): Promise<SearchIntent | null> => {
+  const submit = useCallback(async (rawText: string): Promise<SearchIntent | null | "skipped"> => {
     const trimmed = rawText.trim();
     if (trimmed === "") {
       setState({ status: "idle", intent: null });
@@ -50,7 +54,7 @@ export function useQueryUnderstanding() {
     const now = Date.now();
     if (now - lastSubmitAtRef.current < SUBMIT_COOLDOWN_MS) {
       setState((current) => ({ status: "cooldown", intent: current.intent }));
-      return null;
+      return "skipped";
     }
     lastSubmitAtRef.current = now;
 
@@ -60,6 +64,13 @@ export function useQueryUnderstanding() {
 
     setState({ status: "understanding", intent: null });
 
+    let timedOut = false;
+    const timer = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, REQUEST_TIMEOUT_MS);
+    const superseded = () => controller.signal.aborted && !timedOut;
+
     try {
       const response = await fetch("/api/query-understand", {
         method: "POST",
@@ -68,7 +79,7 @@ export function useQueryUnderstanding() {
         signal: controller.signal,
       });
 
-      if (controller.signal.aborted) return null;
+      if (superseded()) return "skipped";
 
       if (!response.ok) {
         setState({ status: "unavailable", intent: null });
@@ -76,7 +87,7 @@ export function useQueryUnderstanding() {
       }
 
       const body = (await response.json()) as ApiResponseBody;
-      if (controller.signal.aborted) return null;
+      if (superseded()) return "skipped";
 
       if (body.intent) {
         setState({ status: "understood", intent: body.intent });
@@ -86,17 +97,19 @@ export function useQueryUnderstanding() {
       setState({ status: "unavailable", intent: null });
       return null;
     } catch {
-      if (controller.signal.aborted) return null;
+      if (superseded()) return "skipped";
       setState({ status: "unavailable", intent: null });
       return null;
+    } finally {
+      clearTimeout(timer);
     }
   }, []);
 
-  /** Drops a still-pending interpretation, e.g. because the user has since typed something else. */
-  const cancel = useCallback(() => {
+  /** The text was edited: abort any pending interpretation and clear its (now outdated) message. */
+  const reset = useCallback(() => {
     abortControllerRef.current?.abort();
-    setState((current) => (current.status === "understanding" ? { status: "idle", intent: null } : current));
+    setState((current) => (current.status === "idle" ? current : { status: "idle", intent: null }));
   }, []);
 
-  return { status: state.status, intent: state.intent, submit, cancel };
+  return { status: state.status, intent: state.intent, submit, reset };
 }

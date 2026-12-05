@@ -112,7 +112,7 @@ describe("useQueryUnderstanding", () => {
   });
 });
 
-describe("useQueryUnderstanding cancel", () => {
+describe("useQueryUnderstanding reset", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -126,10 +126,10 @@ describe("useQueryUnderstanding cancel", () => {
     act(() => {
       pending = result.current.submit("medieval sword");
     });
-    act(() => result.current.cancel());
+    act(() => result.current.reset());
     answer(jsonResponse({ intent: VALID_INTENT }));
 
-    await expect(pending).resolves.toBeNull();
+    await expect(pending).resolves.toBe("skipped");
     expect(result.current.status).toBe("idle");
   });
 });

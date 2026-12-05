@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { AssetCategory } from "@/domain/asset";
 import { useAssetSearch } from "@/hooks/useAssetSearch";
 import { useFavorites } from "@/hooks/useFavorites";
@@ -42,20 +42,19 @@ export function ExploreExperience() {
     ranked: semanticallyRanked,
     scoresById: semanticScoresById,
   } = useSemanticRanking(query, results);
-  const { status: geminiStatus, submit: submitToGemini, cancel: cancelGemini } = useQueryUnderstanding();
-  // What's actually shown in the search box — always the user's own typed
-  // text, even after a successful Gemini interpretation rewrites query.text
-  // (the string providers/ranking actually search with) into English. See
-  // apply-search-intent.ts's doc comment for the full "original text is
-  // display-only, normalizedQuery is search-only" rule.
-  const [displayText, setDisplayText] = useState("");
-  // Set on an explicit submit; stays true until AI interpretation AND the
-  // provider search it triggers have both really finished (no timers).
-  const [awaitingSubmit, setAwaitingSubmit] = useState(false);
-  const submitBusy = geminiStatus === "understanding" || (awaitingSubmit && isSearching);
-  if (awaitingSubmit && !submitBusy) {
+  const { status: geminiStatus, submit: submitToGemini, reset: resetGemini } = useQueryUnderstanding();
+  // The search box holds a DRAFT. Nothing searches until it is submitted, which
+  // commits it into `query` (for AI searches: its English rewrite — the typed
+  // text stays on screen, see apply-search-intent.ts).
+  const [draft, setDraft] = useState("");
+  // Phase of the submitted search: waiting for AI, then for the providers.
+  const [pending, setPending] = useState<"idle" | "ai" | "search">("idle");
+  // Bumped by every submit and edit, so only the latest submission may commit.
+  const submissionRef = useRef(0);
+  const submitBusy = pending !== "idle";
+  if (pending === "search" && !isSearching) {
     // Render-time state adjustment (React's documented pattern), not an effect.
-    setAwaitingSubmit(false);
+    setPending("idle");
   }
   const unsupportedLanguage = containsUnsupportedScript(query.text);
   // Mirrors useSemanticRanking's own internal `canRank` condition: whenever AI
@@ -83,41 +82,40 @@ export function ExploreExperience() {
     }));
   }
 
-  function handleDisplayTextChange(text: string) {
-    setDisplayText(text);
-    // New text supersedes a pending interpretation: its late answer must not overwrite this search.
-    if (geminiStatus === "understanding") {
-      cancelGemini();
-      setAwaitingSubmit(false);
-    }
-    // Live-as-you-type local/provider search is completely unaffected by
-    // Gemini — this keeps working exactly as it did before this milestone.
-    setQuery((current) => ({ ...current, text }));
+  function handleDraftChange(text: string) {
+    setDraft(text);
+    // An edit supersedes whatever was submitted before: drop a pending AI answer,
+    // its message and the source lights. Shown results stay until the next submit.
+    submissionRef.current += 1;
+    resetGemini();
+    setPending("idle");
   }
 
-  async function handleExplicitSubmit() {
+  async function handleSubmit() {
     if (submitBusy) return;
-    setAwaitingSubmit(true);
-    const intent = await submitToGemini(displayText);
-    if (intent) {
-      setQuery((current) => applySearchIntent(current, intent));
+    const submission = ++submissionRef.current;
+    setPending("ai");
+    const intent = await submitToGemini(draft);
+    if (submission !== submissionRef.current) return;
+    if (intent === "skipped") {
+      setPending("idle");
+      return;
     }
-    // On any Gemini failure/unavailable reason, query.text already equals
-    // displayText from live typing — the existing local search path (and,
-    // for Hebrew, the existing honest unsupported-script notice) already
-    // applies with zero extra handling here.
+    // One commit = one search cycle. Without AI, search with the typed text.
+    setQuery((current) => (intent ? applySearchIntent(current, intent) : { ...current, text: draft }));
+    setPending("search");
   }
 
   return (
     <div>
       <SearchBar
-        value={displayText}
-        onChange={handleDisplayTextChange}
-        onSubmit={handleExplicitSubmit}
+        value={draft}
+        onChange={handleDraftChange}
+        onSubmit={handleSubmit}
         busy={submitBusy}
       />
       <GeminiStatusNote status={geminiStatus} />
-      {isSearching && <SearchSourceLights sources={sources} />}
+      {pending === "search" && isSearching && <SearchSourceLights sources={sources} />}
       <ProjectChips
         contextTags={query.contextTags}
         category={query.category}
