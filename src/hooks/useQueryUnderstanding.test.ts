@@ -111,3 +111,25 @@ describe("useQueryUnderstanding", () => {
     expect(result.current.status).toBe("cooldown");
   });
 });
+
+describe("useQueryUnderstanding cancel", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("discards a pending interpretation so a late answer is never applied", async () => {
+    let answer: (response: Response) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((resolve) => (answer = resolve))));
+    const { result } = renderHook(() => useQueryUnderstanding());
+
+    let pending: Promise<unknown> = Promise.resolve();
+    act(() => {
+      pending = result.current.submit("medieval sword");
+    });
+    act(() => result.current.cancel());
+    answer(jsonResponse({ intent: VALID_INTENT }));
+
+    await expect(pending).resolves.toBeNull();
+    expect(result.current.status).toBe("idle");
+  });
+});

@@ -92,5 +92,11 @@ export function useQueryUnderstanding() {
     }
   }, []);
 
-  return { status: state.status, intent: state.intent, submit };
+  /** Drops a still-pending interpretation, e.g. because the user has since typed something else. */
+  const cancel = useCallback(() => {
+    abortControllerRef.current?.abort();
+    setState((current) => (current.status === "understanding" ? { status: "idle", intent: null } : current));
+  }, []);
+
+  return { status: state.status, intent: state.intent, submit, cancel };
 }

@@ -134,4 +134,18 @@ describe("useSemanticRanking", () => {
     expect(result.current.ranked).toEqual(deterministicResults);
     expect(result.current.scoresById.size).toBe(0);
   });
+
+  it("keeps the keyword order when the model loads but inference (WASM) fails", async () => {
+    const embedQuery = vi.fn().mockRejectedValue(new Error("WASM aborted"));
+    mockGetSemanticRuntime.mockReturnValue(Promise.resolve({ embeddingsById: new Map(), embedQuery }));
+    const deterministicResults = [makeAsset("a"), makeAsset("b")];
+    const query: AssetSearchQuery = { ...DEFAULT_QUERY, text: "dragon" };
+    const providers = [makeProvider(deterministicResults)];
+
+    const { result } = renderHook(() => useSemanticRanking(query, deterministicResults, providers));
+
+    await waitFor(() => expect(embedQuery).toHaveBeenCalled());
+    expect(result.current.ranked).toEqual(deterministicResults);
+    expect(result.current.scoresById.size).toBe(0);
+  });
 });

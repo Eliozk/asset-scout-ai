@@ -42,7 +42,7 @@ export function ExploreExperience() {
     ranked: semanticallyRanked,
     scoresById: semanticScoresById,
   } = useSemanticRanking(query, results);
-  const { status: geminiStatus, submit: submitToGemini } = useQueryUnderstanding();
+  const { status: geminiStatus, submit: submitToGemini, cancel: cancelGemini } = useQueryUnderstanding();
   // What's actually shown in the search box — always the user's own typed
   // text, even after a successful Gemini interpretation rewrites query.text
   // (the string providers/ranking actually search with) into English. See
@@ -85,6 +85,11 @@ export function ExploreExperience() {
 
   function handleDisplayTextChange(text: string) {
     setDisplayText(text);
+    // New text supersedes a pending interpretation: its late answer must not overwrite this search.
+    if (geminiStatus === "understanding") {
+      cancelGemini();
+      setAwaitingSubmit(false);
+    }
     // Live-as-you-type local/provider search is completely unaffected by
     // Gemini — this keeps working exactly as it did before this milestone.
     setQuery((current) => ({ ...current, text }));

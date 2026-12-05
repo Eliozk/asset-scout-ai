@@ -49,7 +49,10 @@ async function loadRuntime(): Promise<SemanticRuntime> {
 
   // Dynamically imported so the model runtime is never part of the initial
   // page bundle — it only loads once something actually needs it.
-  const { pipeline } = await import("@huggingface/transformers");
+  const { pipeline, env } = await import("@huggingface/transformers");
+  // Stay single-threaded even on cross-origin isolated pages (see next.config.ts), where ONNX Runtime
+  // would otherwise start worker threads: same behavior and CPU use in every browser.
+  if (env.backends.onnx.wasm) env.backends.onnx.wasm.numThreads = 1;
   const extractor = await pipeline("feature-extraction", manifest.modelId, { dtype: "q8" });
 
   return {

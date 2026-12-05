@@ -1,19 +1,6 @@
 import type { NextConfig } from "next";
 import { withSentryConfig } from "@sentry/nextjs/config";
 
-/**
- * Content-Security-Policy is shipped REPORT-ONLY and on Preview deployments
- * only: violations are reported to the browser console (nothing is blocked)
- * so the allow-list can be validated against real searches before anyone
- * enforces it. Production gets no CSP header until that validation is done
- * and explicitly approved. Sources, by reason:
- * - 'wasm-unsafe-eval' + blob: workers: the local semantic model
- *   (@huggingface/transformers -> onnxruntime-web WASM), whose runtime files
- *   come from cdn.jsdelivr.net and whose weights come from Hugging Face.
- * - 'unsafe-inline' scripts/styles: Next.js inline bootstrap scripts (no nonce
- *   pipeline yet) — the main gap before enforcement would be meaningful for XSS.
- * - vercel.live: the Preview-only Vercel toolbar.
- */
 const REMOTE_IMAGE_PATTERNS = [
   { protocol: "https", hostname: "cdn.polyhaven.com" },
   { protocol: "https", hostname: "media.sketchfab.com" },
@@ -28,12 +15,23 @@ const REMOTE_IMAGE_PATTERNS = [
 
 const imageHosts = REMOTE_IMAGE_PATTERNS.map(({ hostname }) => `https://${hostname}`).join(" ");
 
-const previewCspReportOnly = [
+/**
+ * Content-Security-Policy, ENFORCED on Preview deployments only; Production
+ * gets no CSP until that is explicitly approved. Sources, by reason:
+ * - 'wasm-unsafe-eval' + blob: + cdn.jsdelivr.net: the local semantic model
+ *   (@huggingface/transformers -> onnxruntime-web WASM); weights come from Hugging Face.
+ * - 'unsafe-inline' scripts/styles: Next.js inline bootstrap scripts. A nonce
+ *   would force every page into dynamic rendering (no CDN cache), so this policy
+ *   limits script origins and data destinations but does NOT stop inline XSS.
+ * - clarity.ms / c.bing.com: Microsoft Clarity (production hostname, after consent).
+ * - vercel.live: the Preview-only Vercel toolbar.
+ */
+const previewCsp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://www.clarity.ms https://*.clarity.ms https://vercel.live",
   "worker-src 'self' blob:",
-  "connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.clarity.ms https://vercel.live wss://ws-us3.pusher.com",
-  `img-src 'self' data: blob: ${imageHosts} https://*.clarity.ms https://vercel.live https://vercel.com`,
+  "connect-src 'self' https://cdn.jsdelivr.net https://huggingface.co https://*.huggingface.co https://*.hf.co https://*.ingest.sentry.io https://*.ingest.de.sentry.io https://*.clarity.ms https://c.bing.com https://vercel.live wss://ws-us3.pusher.com",
+  `img-src 'self' data: blob: ${imageHosts} https://*.clarity.ms https://c.bing.com https://vercel.live https://vercel.com`,
   "style-src 'self' 'unsafe-inline' https://vercel.live",
   "font-src 'self' data: https://vercel.live https://assets.vercel.com",
   "frame-src https://vercel.live",
@@ -50,7 +48,14 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), interest-cohort=()" },
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
   ...(process.env.VERCEL_ENV === "preview"
-    ? [{ key: "Content-Security-Policy-Report-Only", value: previewCspReportOnly }]
+    ? [
+        { key: "Content-Security-Policy", value: previewCsp },
+        // Cross-origin isolation for the semantic model's WASM (it declares SharedArrayBuffer).
+        // "credentialless" keeps third-party thumbnails working without CORP headers;
+        // browsers without it (Safari) simply stay non-isolated and behave as before.
+        { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+        { key: "Cross-Origin-Embedder-Policy", value: "credentialless" },
+      ]
     : []),
 ];
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AssetSearchProvider, AssetSearchQuery, AssetSearchResult } from "@/domain/asset";
 import { DEFAULT_QUERY } from "@/domain/asset";
 import { polyHavenSearchProvider } from "@/lib/providers/polyhaven/provider";
@@ -25,6 +25,9 @@ const DEFAULT_PROVIDERS: readonly AssetSearchProvider[] = [
   nasaSearchProvider,
   openverseSearchProvider,
 ];
+
+/** Pause after the last keystroke before the providers are queried, so typing doesn't fan out per letter. */
+export const TYPING_DEBOUNCE_MS = 250;
 
 /** Real, per-provider status of the CURRENT search — presentation data only (see SearchSourceLights). */
 export interface SourceProgress {
@@ -73,8 +76,13 @@ export function useAssetSearch(providers: readonly AssetSearchProvider[] = DEFAU
   const [settled, setSettled] = useState<SettledResult | null>(null);
   const [progress, setProgress] = useState<ProgressState | null>(null);
 
+  const fetchedTextRef = useRef(DEFAULT_QUERY.text);
+
   useEffect(() => {
-    return fetchCombinedResultsProgressively(
+    let cancel: (() => void) | undefined;
+    const start = () => {
+      fetchedTextRef.current = query.text;
+      cancel = fetchCombinedResultsProgressively(
       providers,
       query,
       ({ results, providerOutcomes }, isFinal) => {
@@ -89,7 +97,16 @@ export function useAssetSearch(providers: readonly AssetSearchProvider[] = DEFAU
         }
       },
       { onProgress: (outcomes) => setProgress({ query, outcomes }) },
-    );
+      );
+    };
+    // Only text edits wait; first load, filters and sort start immediately.
+    const delay = query.text === fetchedTextRef.current || query.text === "" ? 0 : TYPING_DEBOUNCE_MS;
+    const timer = delay ? setTimeout(start, delay) : undefined;
+    if (!delay) start();
+    return () => {
+      clearTimeout(timer);
+      cancel?.();
+    };
   }, [providers, query]);
 
   const isCurrent = settled !== null && settled.query === query;
