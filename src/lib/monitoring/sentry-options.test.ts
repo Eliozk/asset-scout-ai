@@ -12,6 +12,7 @@ describe("sentry privacy scrubbing", () => {
       type: undefined,
       user: { ip_address: "1.2.3.4" },
       breadcrumbs: [{ message: "fetch /api?q=secret" }],
+      contexts: { culture: { timezone: "Etc/Somewhere" } },
       message: "boom at /search?q=secret",
       request: { url: "https://x.app/?q=secret", method: "POST", data: "secret", headers: { a: "b" }, cookies: { c: "d" } },
       exception: { values: [{ type: "Error", value: "failed /api/query-understand?query=secret" }] },
@@ -20,8 +21,9 @@ describe("sentry privacy scrubbing", () => {
     const scrubbed = scrubEvent(event);
     expect(JSON.stringify(scrubbed)).not.toContain("secret");
     expect(JSON.stringify(scrubbed)).not.toContain("1.2.3.4");
+    expect(scrubbed.contexts).toEqual({});
     expect(scrubbed.request).toEqual({ url: "https://x.app/", method: "POST" });
-    expect(scrubbed.user).toEqual({ ip_address: null }); // explicit opt-out of server-side IP/geo inference
+    expect(scrubbed.user).toEqual({ ip_address: null }); // no IP is sent
   });
 
   it("stays disabled without a DSN and in development", () => {

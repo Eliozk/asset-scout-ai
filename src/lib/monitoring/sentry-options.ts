@@ -35,9 +35,12 @@ export function stripQueryStrings(text: string): string {
 
 /** Drops request bodies/headers/cookies/user identity and strips query strings everywhere. Pure — unit tested. */
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
-  // An explicit null IP tells Sentry's ingest not to infer one (and so no city-level geo).
+  // No IP on the event. Sentry's ingest can still derive city-level geo from the connection: that is
+  // removed server-side by a Data Scrubbing rule ([Remove] [Anything] from [$user.geo.**]).
   event.user = { ip_address: null };
   delete event.breadcrumbs;
+  // The browser SDK attaches locale and timezone, which hint at where the visitor is.
+  delete event.contexts?.culture;
   if (event.request) {
     event.request = { url: event.request.url ? stripQueryStrings(event.request.url) : undefined, method: event.request.method };
   }
