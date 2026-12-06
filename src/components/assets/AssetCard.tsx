@@ -37,7 +37,7 @@ export function AssetCard({ asset, isFavorite, onToggleFavorite, semanticScore }
   ].filter((part): part is string => part !== null);
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-border-subtle bg-surface-elevated transition-colors hover:border-border-strong">
+    <article className="flex flex-col overflow-hidden rounded-2xl border border-border-subtle bg-surface-elevated transition-colors hover:border-border-strong">
       <AssetPreview asset={asset} />
 
       <div className="flex flex-1 flex-col gap-3 p-4">
@@ -63,10 +63,12 @@ export function AssetCard({ asset, isFavorite, onToggleFavorite, semanticScore }
           )}
         </div>
 
-        <p className="text-xs leading-relaxed text-text-muted">
-          <span className="font-medium text-accent-cyan">Why it fits: </span>
-          {asset.whyItFits}
-        </p>
+        <details className="text-xs">
+          <summary className="focus-ring cursor-pointer list-none rounded font-medium text-accent-cyan [&::-webkit-details-marker]:hidden">
+            Why it fits
+          </summary>
+          <p className="mt-1.5 leading-relaxed text-text-muted">{asset.whyItFits}</p>
+        </details>
 
         <div className="mt-auto flex flex-col gap-1 border-t border-border-subtle pt-3 text-xs text-text-faint">
           {hasFormats && (

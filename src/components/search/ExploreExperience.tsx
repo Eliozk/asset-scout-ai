@@ -8,6 +8,7 @@ import { useSemanticRanking } from "@/hooks/useSemanticRanking";
 import { useQueryUnderstanding } from "@/hooks/useQueryUnderstanding";
 import { FilterSidebar } from "@/components/filters/FilterSidebar";
 import { FilterDrawer } from "@/components/filters/FilterDrawer";
+import { PoweredBySources } from "@/components/layout/PoweredBySources";
 import { AssetGrid } from "@/components/assets/AssetGrid";
 import { ResultsHeader } from "@/components/assets/ResultsHeader";
 import { LoadingState } from "@/components/states/LoadingState";
@@ -15,9 +16,7 @@ import { EmptyState } from "@/components/states/EmptyState";
 import { ErrorState } from "@/components/states/ErrorState";
 import { SearchBar } from "./SearchBar";
 import { SearchSourceLights } from "./SearchSourceLights";
-import { ProjectChips } from "./ProjectChips";
 import { CategoryToggle } from "./CategoryToggle";
-import { SemanticStatusNote } from "./SemanticStatusNote";
 import { GeminiStatusNote } from "./GeminiStatusNote";
 import { ProviderErrorBanner } from "./ProviderErrorBanner";
 import { LanguageLimitationNotice } from "./LanguageLimitationNotice";
@@ -66,22 +65,6 @@ export function ExploreExperience() {
     setQuery((current) => ({ ...current, category }));
   }
 
-  function toggleContextTag(tag: string) {
-    setQuery((current) => ({
-      ...current,
-      contextTags: current.contextTags.includes(tag)
-        ? current.contextTags.filter((entry) => entry !== tag)
-        : [...current.contextTags, tag],
-    }));
-  }
-
-  function toggleCategoryChip(category: AssetCategory) {
-    setQuery((current) => ({
-      ...current,
-      category: current.category === category ? "all" : category,
-    }));
-  }
-
   function handleDraftChange(text: string) {
     setDraft(text);
     // An edit supersedes whatever was submitted before: drop a pending AI answer,
@@ -116,44 +99,34 @@ export function ExploreExperience() {
       />
       <GeminiStatusNote status={geminiStatus} />
       {pending === "search" && isSearching && <SearchSourceLights sources={sources} />}
-      <ProjectChips
-        contextTags={query.contextTags}
-        category={query.category}
-        onToggleTag={toggleContextTag}
-        onToggleCategory={toggleCategoryChip}
-      />
-      <div className="flex justify-center">
+      <div className="mt-5 flex items-center justify-between gap-3 lg:justify-start">
         <CategoryToggle value={query.category} onChange={setCategory} />
+        <FilterDrawer
+          filters={query.filters}
+          onChange={(filters) => setQuery((current) => ({ ...current, filters }))}
+        />
       </div>
 
-      <SemanticStatusNote status={semanticStatus} />
-
-      <div className="mt-8 flex flex-col gap-6 lg:flex-row lg:items-start">
+      <div className="mt-5 flex flex-col gap-6 lg:flex-row lg:items-start">
         <FilterSidebar
           filters={query.filters}
           onChange={(filters) => setQuery((current) => ({ ...current, filters }))}
         />
 
         <div className="min-w-0 flex-1">
-          <div className="mb-4">
-            <FilterDrawer
-              filters={query.filters}
-              onChange={(filters) => setQuery((current) => ({ ...current, filters }))}
-            />
-          </div>
-
           {status !== "error" && !(status === "success" && unsupportedLanguage) && (
             <ResultsHeader
               count={semanticallyRanked.length}
               sort={query.sort}
               onSortChange={(sort) => setQuery((current) => ({ ...current, sort }))}
               aiRanked={aiRanked}
+              semanticStatus={semanticStatus}
             />
           )}
 
           {status !== "error" && <ProviderErrorBanner providerOutcomes={providerOutcomes} />}
 
-          <div className="mt-5">
+          <div className="mt-4">
             {status === "loading" && <LoadingState />}
             {status === "error" && (
               <ErrorState message={error ?? "Search is unavailable right now. Please try again shortly."} />
@@ -194,6 +167,10 @@ export function ExploreExperience() {
                 )}
               </>
             )}
+          </div>
+
+          <div className="mt-6 flex justify-center">
+            <PoweredBySources />
           </div>
         </div>
       </div>

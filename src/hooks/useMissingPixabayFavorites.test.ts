@@ -36,14 +36,14 @@ describe("useMissingPixabayFavorites", () => {
     const found = [makeAsset("pixabay:1")];
     const { result } = renderHook(() => useMissingPixabayFavorites(["pixabay:1"], found));
 
-    expect(result.current).toEqual([]);
+    expect(result.current.assets).toEqual([]);
     expect(mockFetchPixabayAssetById).not.toHaveBeenCalled();
   });
 
   it("ignores non-Pixabay favorite ids — those are resolved by their own providers instead", () => {
     const { result } = renderHook(() => useMissingPixabayFavorites(["polyhaven:chair"], []));
 
-    expect(result.current).toEqual([]);
+    expect(result.current.assets).toEqual([]);
     expect(mockFetchPixabayAssetById).not.toHaveBeenCalled();
   });
 
@@ -53,7 +53,7 @@ describe("useMissingPixabayFavorites", () => {
 
     const { result } = renderHook(() => useMissingPixabayFavorites(["pixabay:1"], []));
 
-    await waitFor(() => expect(result.current).toEqual([resolved]));
+    await waitFor(() => expect(result.current.assets).toEqual([resolved]));
     expect(mockFetchPixabayAssetById).toHaveBeenCalledWith("1");
   });
 
@@ -63,6 +63,6 @@ describe("useMissingPixabayFavorites", () => {
     const { result } = renderHook(() => useMissingPixabayFavorites(["pixabay:gone"], []));
 
     await waitFor(() => expect(mockFetchPixabayAssetById).toHaveBeenCalledWith("gone"));
-    expect(result.current).toEqual([]);
+    expect(result.current.assets).toEqual([]);
   });
 });

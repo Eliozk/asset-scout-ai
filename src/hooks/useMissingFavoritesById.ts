@@ -8,6 +8,12 @@ interface Settled {
   readonly assets: readonly AssetSearchResult[];
 }
 
+export interface MissingFavorites {
+  readonly assets: readonly AssetSearchResult[];
+  /** True while a lookup for the current set of missing ids is still in flight. */
+  readonly pending: boolean;
+}
+
 /**
  * Generic support for resolving a favorited asset that a provider's regular
  * search can't recover on its own — Sketchfab and Pixabay both have no
@@ -25,7 +31,7 @@ export function useMissingFavoritesById(
   fetchById: (id: string) => Promise<AssetSearchResult | null>,
   favoriteIds: readonly string[],
   foundResults: readonly AssetSearchResult[],
-): readonly AssetSearchResult[] {
+): MissingFavorites {
   const [settled, setSettled] = useState<Settled | null>(null);
 
   const missingIds = favoriteIds
@@ -50,5 +56,6 @@ export function useMissingFavoritesById(
     };
   }, [key, fetchById]);
 
-  return settled !== null && settled.key === key ? settled.assets : [];
+  const resolved = settled !== null && settled.key === key;
+  return { assets: resolved ? settled.assets : [], pending: key !== "" && !resolved };
 }

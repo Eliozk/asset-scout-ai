@@ -2,7 +2,7 @@
 
 import type { AssetSearchResult } from "@/domain/asset";
 import { fetchPixabayAssetById } from "@/lib/providers/pixabay/provider";
-import { useMissingFavoritesById } from "./useMissingFavoritesById";
+import { useMissingFavoritesById, type MissingFavorites } from "./useMissingFavoritesById";
 
 const PIXABAY_PREFIX = "pixabay:";
 
@@ -16,6 +16,6 @@ const PIXABAY_PREFIX = "pixabay:";
 export function useMissingPixabayFavorites(
   favoriteIds: readonly string[],
   foundResults: readonly AssetSearchResult[],
-): readonly AssetSearchResult[] {
+): MissingFavorites {
   return useMissingFavoritesById(PIXABAY_PREFIX, fetchPixabayAssetById, favoriteIds, foundResults);
 }

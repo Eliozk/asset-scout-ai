@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Menu, User, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { Logo } from "./Logo";
 
 const NAV_LINKS = [
@@ -48,15 +48,6 @@ export function Header() {
           ))}
         </nav>
 
-        <div className="hidden items-center md:flex">
-          <button
-            type="button"
-            className="focus-ring flex items-center gap-2 rounded-md border border-border-strong bg-surface-elevated px-3.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-surface-hover"
-          >
-            <User size={16} className="text-accent-cyan" aria-hidden="true" />
-            Project Profile
-          </button>
-        </div>
 
         <button
           type="button"
@@ -85,13 +76,6 @@ export function Header() {
                 onNavigate={() => setIsMobileMenuOpen(false)}
               />
             ))}
-            <button
-              type="button"
-              className="focus-ring mt-1 flex items-center gap-2 rounded-md border border-border-strong bg-surface-elevated px-3.5 py-2 text-left text-sm font-medium text-foreground"
-            >
-              <User size={16} className="text-accent-cyan" aria-hidden="true" />
-              Project Profile
-            </button>
           </div>
         </nav>
       )}

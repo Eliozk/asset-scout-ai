@@ -2,7 +2,7 @@
 
 import type { AssetSearchResult } from "@/domain/asset";
 import { fetchSketchfabAssetById } from "@/lib/providers/sketchfab/provider";
-import { useMissingFavoritesById } from "./useMissingFavoritesById";
+import { useMissingFavoritesById, type MissingFavorites } from "./useMissingFavoritesById";
 
 const SKETCHFAB_PREFIX = "sketchfab:";
 
@@ -14,6 +14,6 @@ const SKETCHFAB_PREFIX = "sketchfab:";
 export function useMissingSketchfabFavorites(
   favoriteIds: readonly string[],
   foundResults: readonly AssetSearchResult[],
-): readonly AssetSearchResult[] {
+): MissingFavorites {
   return useMissingFavoritesById(SKETCHFAB_PREFIX, fetchSketchfabAssetById, favoriteIds, foundResults);
 }

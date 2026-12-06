@@ -18,7 +18,7 @@ export function CategoryToggle({ value, onChange }: CategoryToggleProps) {
     <div
       role="radiogroup"
       aria-label="Filter by dimension"
-      className="mx-auto mt-5 inline-flex rounded-lg border border-border-strong bg-surface-elevated p-1"
+      className="inline-flex rounded-lg border border-border-strong bg-surface-elevated p-1"
     >
       {OPTIONS.map((option) => {
         const isSelected = value === option.value;
@@ -30,7 +30,7 @@ export function CategoryToggle({ value, onChange }: CategoryToggleProps) {
             aria-checked={isSelected}
             onClick={() => onChange(option.value)}
             className={`focus-ring rounded-md px-4 py-1.5 text-sm font-medium transition-colors ${
-              isSelected ? "bg-accent-blue text-white" : "text-text-muted hover:text-foreground"
+              isSelected ? "bg-blue-600 text-white" : "text-text-muted hover:text-foreground"
             }`}
           >
             {option.label}

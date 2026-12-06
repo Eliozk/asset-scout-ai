@@ -35,14 +35,14 @@ describe("useMissingSketchfabFavorites", () => {
     const found = [makeAsset("sketchfab:abc")];
     const { result } = renderHook(() => useMissingSketchfabFavorites(["sketchfab:abc"], found));
 
-    expect(result.current).toEqual([]);
+    expect(result.current.assets).toEqual([]);
     expect(mockFetchSketchfabAssetById).not.toHaveBeenCalled();
   });
 
   it("ignores non-Sketchfab favorite ids (e.g. Poly Haven) — those are resolved by the empty-text catalog search instead", () => {
     const { result } = renderHook(() => useMissingSketchfabFavorites(["polyhaven:chair"], []));
 
-    expect(result.current).toEqual([]);
+    expect(result.current.assets).toEqual([]);
     expect(mockFetchSketchfabAssetById).not.toHaveBeenCalled();
   });
 
@@ -52,7 +52,7 @@ describe("useMissingSketchfabFavorites", () => {
 
     const { result } = renderHook(() => useMissingSketchfabFavorites(["sketchfab:abc"], []));
 
-    await waitFor(() => expect(result.current).toEqual([resolved]));
+    await waitFor(() => expect(result.current.assets).toEqual([resolved]));
     expect(mockFetchSketchfabAssetById).toHaveBeenCalledWith("abc");
   });
 
@@ -62,6 +62,6 @@ describe("useMissingSketchfabFavorites", () => {
     const { result } = renderHook(() => useMissingSketchfabFavorites(["sketchfab:gone"], []));
 
     await waitFor(() => expect(mockFetchSketchfabAssetById).toHaveBeenCalledWith("gone"));
-    expect(result.current).toEqual([]);
+    expect(result.current.assets).toEqual([]);
   });
 });

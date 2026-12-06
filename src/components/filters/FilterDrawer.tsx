@@ -36,7 +36,7 @@ export function FilterDrawer({ filters, onChange }: FilterDrawerProps) {
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="focus-ring inline-flex w-full items-center justify-center gap-2 rounded-lg border border-border-strong bg-surface-elevated px-4 py-2.5 text-sm font-medium text-foreground"
+        className="focus-ring inline-flex items-center justify-center gap-2 rounded-lg border border-border-strong bg-surface-elevated px-4 py-2.5 text-sm font-medium text-foreground"
       >
         <SlidersHorizontal size={16} aria-hidden="true" />
         Filters

@@ -32,6 +32,16 @@ function getSnapshot(): readonly string[] {
   return cachedSnapshot;
 }
 
+const subscribeNever = () => () => {};
+
+/**
+ * False on the server and during the hydration render, true afterwards — so
+ * "no favorites" can be told apart from "favorites not read from storage yet".
+ */
+export function useFavoritesReady(): boolean {
+  return useSyncExternalStore(subscribeNever, () => true, () => false);
+}
+
 /** Server render (and pre-hydration client render) always has no favorites. */
 function getServerSnapshot(): readonly string[] {
   return EMPTY_FAVORITES;
