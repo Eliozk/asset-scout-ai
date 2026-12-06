@@ -16,10 +16,9 @@ const REMOTE_IMAGE_PATTERNS = [
 const imageHosts = REMOTE_IMAGE_PATTERNS.map(({ hostname }) => `https://${hostname}`).join(" ");
 
 /**
- * Content-Security-Policy. Preview: ENFORCED. Production: REPORT-ONLY (staged) —
- * the Microsoft Clarity tag only runs on the Production hostname, so its
- * compatibility with this policy can only be observed there; flip Production to
- * enforcing once the live console shows no violations. Sources, by reason:
+ * Content-Security-Policy, ENFORCED on Preview and Production (Production was
+ * first run Report-Only: no violations on the live site, incl. Clarity after
+ * consent, which only runs on the Production hostname). Sources, by reason:
  * - 'wasm-unsafe-eval' + blob: + cdn.jsdelivr.net: the local semantic model
  *   (@huggingface/transformers -> onnxruntime-web WASM); weights come from Hugging Face.
  * - 'unsafe-inline' scripts/styles: Next.js inline bootstrap scripts. A nonce
@@ -56,9 +55,7 @@ const securityHeaders = [
   { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" },
   ...(vercelEnv === "preview" || vercelEnv === "production"
     ? [
-        vercelEnv === "preview"
-          ? { key: "Content-Security-Policy", value: buildCsp(true) }
-          : { key: "Content-Security-Policy-Report-Only", value: buildCsp(false) },
+        { key: "Content-Security-Policy", value: buildCsp(vercelEnv === "preview") },
         // Cross-origin isolation for the semantic model's WASM (it declares SharedArrayBuffer).
         // "credentialless" keeps third-party thumbnails working without CORP headers;
         // browsers without it (Safari) simply stay non-isolated and behave as before.
