@@ -65,4 +65,27 @@ describe("FavoritesExperience empty state", () => {
     expect(screen.queryByText("No favorites yet")).toBeNull();
     expect(screen.getByText("Your saved assets couldn't be loaded")).toBeTruthy();
   });
+
+  it("renders a saved card from its snapshot immediately (source without by-id lookup)", () => {
+    save(["nasa:1"]);
+    window.localStorage.setItem(
+      "asset-scout-ai:favorite-snapshots",
+      JSON.stringify([{
+        id: "nasa:1", name: "Moon", description: "", source: "nasa", category: "2D", assetType: "Texture",
+        pricing: { model: "free" }, license: "CC0", engines: [], style: "Realistic", tags: [], matchScore: 10,
+        whyItFits: "", externalUrl: "https://images.nasa.gov/details/1", addedAt: "",
+      }]),
+    );
+    render(<FavoritesExperience />);
+    expect(screen.getByText("nasa:1")).toBeTruthy();
+    expect(screen.queryByText("No favorites yet")).toBeNull();
+  });
+
+  it("keeps a legacy favorite that cannot be rebuilt visible, with a way to remove it", () => {
+    save(["openverse:old"]);
+    render(<FavoritesExperience />);
+    expect(screen.getByText("openverse:old")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remove" })).toBeTruthy();
+    expect(JSON.parse(window.localStorage.getItem("asset-scout-ai:favorites") ?? "[]")).toEqual(["openverse:old"]);
+  });
 });

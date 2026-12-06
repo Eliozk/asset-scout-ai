@@ -1,10 +1,14 @@
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";
+import type { AssetSearchResult } from "@/domain/asset";
+import { parseSnapshots, snapshotSourceOf, withSnapshot } from "@/lib/favorites/snapshots";
 import { writeJson } from "@/lib/storage";
 
 const FAVORITES_STORAGE_KEY = "asset-scout-ai:favorites";
+const SNAPSHOTS_STORAGE_KEY = "asset-scout-ai:favorite-snapshots";
 const EMPTY_FAVORITES: readonly string[] = [];
+const EMPTY_SNAPSHOTS: readonly AssetSearchResult[] = [];
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
@@ -32,6 +36,23 @@ function getSnapshot(): readonly string[] {
   return cachedSnapshot;
 }
 
+// Same referential-stability trick for the snapshot list (see above).
+let cachedSnapshotsRaw: string | null = null;
+let cachedSnapshots: readonly AssetSearchResult[] = EMPTY_SNAPSHOTS;
+
+function getSnapshotsSnapshot(): readonly AssetSearchResult[] {
+  if (typeof window === "undefined") return EMPTY_SNAPSHOTS;
+  const raw = window.localStorage.getItem(SNAPSHOTS_STORAGE_KEY);
+  if (raw === cachedSnapshotsRaw) return cachedSnapshots;
+  cachedSnapshotsRaw = raw;
+  try {
+    cachedSnapshots = raw === null ? EMPTY_SNAPSHOTS : parseSnapshots(JSON.parse(raw));
+  } catch {
+    cachedSnapshots = EMPTY_SNAPSHOTS;
+  }
+  return cachedSnapshots;
+}
+
 const subscribeNever = () => () => {};
 
 /**
@@ -57,6 +78,28 @@ function persist(next: readonly string[]): void {
   listeners.forEach((listener) => listener());
 }
 
+function persistSnapshots(next: readonly AssetSearchResult[]): void {
+  writeJson(SNAPSHOTS_STORAGE_KEY, next);
+  listeners.forEach((listener) => listener());
+}
+
+/**
+ * Re-saves card snapshots for already-favorited assets from sources that cannot
+ * be looked up by id (see lib/favorites/snapshots.ts). Lets favorites saved
+ * before snapshots existed be rebuilt the next time those assets appear in results.
+ */
+export function backfillFavoriteSnapshots(assets: readonly AssetSearchResult[]): void {
+  const ids = getSnapshot();
+  const stored = getSnapshotsSnapshot();
+  let next = stored;
+  for (const asset of assets) {
+    if (ids.includes(asset.id) && snapshotSourceOf(asset.id) !== null && !next.some((entry) => entry.id === asset.id)) {
+      next = withSnapshot(next, asset);
+    }
+  }
+  if (next !== stored) persistSnapshots(next);
+}
+
 /**
  * Favorite asset ids backed by localStorage. Built on useSyncExternalStore
  * (not useEffect + setState) so the server snapshot and first client render
@@ -65,15 +108,26 @@ function persist(next: readonly string[]): void {
 export function useFavorites() {
   const favoriteIds = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 
-  const toggleFavorite = useCallback((assetId: string) => {
+  const favoriteSnapshots = useSyncExternalStore(subscribe, getSnapshotsSnapshot, () => EMPTY_SNAPSHOTS);
+
+  /** `asset` lets sources without a by-id lookup keep a card snapshot alongside the id. */
+  const toggleFavorite = useCallback((assetId: string, asset?: AssetSearchResult) => {
     const current = getSnapshot();
-    const next = current.includes(assetId)
-      ? current.filter((id) => id !== assetId)
-      : [...current, assetId];
-    persist(next);
+    if (current.includes(assetId)) {
+      persist(current.filter((id) => id !== assetId));
+      const stored = getSnapshotsSnapshot();
+      if (stored.some((entry) => entry.id === assetId)) {
+        persistSnapshots(stored.filter((entry) => entry.id !== assetId));
+      }
+      return;
+    }
+    persist([...current, assetId]);
+    if (asset && asset.id === assetId && snapshotSourceOf(assetId) !== null) {
+      persistSnapshots(withSnapshot(getSnapshotsSnapshot(), asset));
+    }
   }, []);
 
   const isFavorite = useCallback((assetId: string) => favoriteIds.includes(assetId), [favoriteIds]);
 
-  return { favoriteIds, isFavorite, toggleFavorite };
+  return { favoriteIds, favoriteSnapshots, isFavorite, toggleFavorite };
 }

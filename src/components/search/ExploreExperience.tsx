@@ -1,9 +1,9 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AssetCategory } from "@/domain/asset";
 import { useAssetSearch } from "@/hooks/useAssetSearch";
-import { useFavorites } from "@/hooks/useFavorites";
+import { backfillFavoriteSnapshots, useFavorites } from "@/hooks/useFavorites";
 import { useSemanticRanking } from "@/hooks/useSemanticRanking";
 import { useQueryUnderstanding } from "@/hooks/useQueryUnderstanding";
 import { FilterSidebar } from "@/components/filters/FilterSidebar";
@@ -36,6 +36,10 @@ const RESULT_RENDER_LIMIT = 60;
 export function ExploreExperience() {
   const { query, setQuery, status, results, error, providerOutcomes, isSearching, sources } = useAssetSearch();
   const { favoriteIds, toggleFavorite } = useFavorites();
+  // Rebuild card snapshots for older favorites whenever their assets show up in results.
+  useEffect(() => {
+    if (favoriteIds.length > 0) backfillFavoriteSnapshots(results);
+  }, [favoriteIds, results]);
   const {
     status: semanticStatus,
     ranked: semanticallyRanked,

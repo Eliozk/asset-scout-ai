@@ -4,7 +4,7 @@ import { AssetCard } from "./AssetCard";
 interface AssetGridProps {
   readonly assets: readonly AssetSearchResult[];
   readonly favoriteIds: readonly string[];
-  readonly onToggleFavorite: (assetId: string) => void;
+  readonly onToggleFavorite: (assetId: string, asset: AssetSearchResult) => void;
   /** Per-asset "AI Match" scores, when the local semantic model produced one for this query. */
   readonly semanticScoresById?: ReadonlyMap<string, number>;
 }
@@ -17,7 +17,7 @@ export function AssetGrid({ assets, favoriteIds, onToggleFavorite, semanticScore
           key={asset.id}
           asset={asset}
           isFavorite={favoriteIds.includes(asset.id)}
-          onToggleFavorite={() => onToggleFavorite(asset.id)}
+          onToggleFavorite={() => onToggleFavorite(asset.id, asset)}
           semanticScore={semanticScoresById?.get(asset.id)}
         />
       ))}
