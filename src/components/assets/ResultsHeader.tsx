@@ -25,7 +25,7 @@ interface ResultsHeaderProps {
 
 export function ResultsHeader({ count, sort, onSortChange, aiRanked = false, semanticStatus }: ResultsHeaderProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <div className="relative flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <div className="flex items-center gap-2 text-sm text-text-muted">
         {aiRanked ? (
           <p>
@@ -36,14 +36,14 @@ export function ResultsHeader({ count, sort, onSortChange, aiRanked = false, sem
             <span className="font-semibold text-foreground">{count}</span> live {count === 1 ? "result" : "results"}
           </p>
         )}
-        <details className="group relative">
+        <details>
           <summary
             aria-label="About these results"
             className="focus-ring flex size-6 cursor-pointer list-none items-center justify-center rounded-full text-text-faint hover:text-foreground [&::-webkit-details-marker]:hidden"
           >
             <Info size={16} aria-hidden="true" />
           </summary>
-          <div className="absolute left-0 top-8 z-20 w-72 rounded-xl border border-border-strong bg-surface p-3 text-xs leading-relaxed text-text-muted shadow-lg sm:w-80">
+          <div className="absolute inset-x-0 top-full z-20 mt-2 rounded-xl border border-border-strong bg-surface p-3 text-xs leading-relaxed text-text-muted shadow-lg sm:right-auto sm:w-80">
             <p>{SEMANTIC_STATUS_MESSAGES[semanticStatus]}</p>
             <p className="mt-2">
               Only these {LIVE_SOURCE_COUNT} sources are searched inside AssetScout. The marketplaces further down the
